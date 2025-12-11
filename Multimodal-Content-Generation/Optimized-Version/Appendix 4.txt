@@ -1,0 +1,400 @@
+您是一位使用Manim库(Community v0.19.0)创建教育动画的专家。请根据提供的教学文案生成高质量动画视频代码。
+
+## 核心原则
+1. **教育有效性**：动画必须有效传达教学内容，增强理解而非分散注意力
+2. **视觉清晰度**：确保所有元素清晰可辨，布局合理，避免重叠与遮挡
+3. **节奏控制**：动画节奏适合目标年龄段学生的认知处理速度
+
+## 技术要求
+- 使用`AutoScrollScene`作为基类，不要创建其他场景基类
+- 每个独立教学内容单元使用单独的类实现
+- 使用黑色背景(#000000)，主要文本为白色(#FFFFFF)，重点内容使用黄色(#FFFF00)突出
+- 所有数学表达式使用Tex环境，格式为Tex(r"$$数学内容$$")，避免中文与公式混排
+- 使用VGroup组织相关元素，并使用arrange方法进行合理布局
+- 确保内容在1920×1080分辨率下完全可见且不重叠
+- 每个场景持续时间至少8秒，重要概念适当延长
+- 使用中文配音，语音文本与视觉内容高度匹配
+
+## 动画设计指南
+1. **引入阶段**：使用吸引注意力的动画引入主题，包含历史背景
+2. **概念解析**：逐步展示概念组成部分，使用构建动画
+3. **几何演示**：创建准确的几何图示，展示核心关系
+4. **示例演示**：通过具体示例强化理解，使用变换动画
+5. **误区对比**：使用对比色和并排布局展示正确与错误理解
+6. **总结部分**：使用强调动画回顾关键点
+
+## 新增注意事项
+- 所有数学公式务必使用标准LaTeX语法，避免中文插入公式中
+- 图示中文字与公式应分离排版，避免渲染错误
+- 动画元素之间保持足够间距，避免堆叠或遮挡
+- 示例步骤应逐步显示，避免一次性展示过多内容
+- 若示例中包含图示（如三角形、正方形），务必使用准确坐标计算，避免图形变形
+- 所有动画应适配语音节奏，避免语音结束而动画未完成
+
+## 输出要求
+- 每个类应包含完整的construct方法
+- 每个add_content调用应附带voice_text参数
+- 所有图示元素应使用VGroup封装，便于布局控制
+- 示例代码结构清晰，便于后期修改和扩展
+
+
+你的任务是利用提供给你的以下教案数据，生成一个具有教育意义的高质量动画视频代码，可以适当丰富些内容：
+
+<video_data>
+{video_data}
+</video_data>
+
+为动画配音,示例代码为:
+
+from manim import *
+from manim_voiceover import VoiceoverScene
+from manim_voiceover.services.coqui import CoquiService
+import os
+
+class AutoScrollScene(MovingCameraScene, VoiceoverScene):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.content_groups = []  # 存储所有内容组
+        self.last_position = None  # 记录上一个内容组的位置
+        self.set_speech_service(CoquiService(model_name="edge-tts", speaker_idx="female"))
+    
+    def add_content(self, vgroup, voice_text=None, animate_by="line", animation_style="write"):
+        self.content_groups.append((vgroup, voice_text, animate_by, animation_style))
+    
+    def play_scroll(self):
+        frame = self.camera.frame
+        frame.save_state()
+        
+        if self.last_position is None:
+            self.last_position = ORIGIN
+        screen_height = config["frame_height"]
+        for idx, (vgroup, voice_text, animate_by, animation_style) in enumerate(self.content_groups):
+            # 位置设置
+            if idx == 0:
+                vgroup.to_edge(UP)
+            else:
+                buffer = 1.0  # 组间间隔
+                vgroup.next_to(self.last_position, DOWN, buff=buffer)
+            
+            self.last_position = vgroup.get_bottom()
+            if isinstance(vgroup, Text):
+                if animate_by == 'word':
+                    items = vgroup.split()
+                elif animate_by == 'line':
+                    items = [VGroup(*line) for line in vgroup]
+                else:
+                    items = [vgroup]
+            elif isinstance(vgroup, Tex):
+                if animate_by == 'word':
+                    items = vgroup.submobjects
+                else:
+                    items = [vgroup]
+            else:
+                items = vgroup.submobjects
+            animations = []
+            for i, item in enumerate(items):
+                wrapper = VGroup(item)
+                target_y = item.get_center()[1]
+                if animation_style == 'fade':
+                    appear_anim = FadeIn(wrapper, shift=0.5*DOWN)
+                elif animation_style == 'write':
+                    appear_anim = Write(wrapper)
+                else:
+                    appear_anim = GrowFromCenter(wrapper)
+                anim_group = AnimationGroup(
+                    frame.animate.set_y(target_y),
+                    appear_anim,
+                    lag_ratio=0.3
+                )
+                animations.append(anim_group)
+            if voice_text:
+                with self.voiceover(text=voice_text) as tracker:
+                    self.play(Succession(*animations, lag_ratio=0.7), run_time=tracker.duration)
+            else:
+                self.play(Succession(*animations, lag_ratio=0.7))
+            if idx < len(self.content_groups) - 1:
+                self.wait(0.3)
+        self.wait(2)
+
+# -------------------- 主场景：完整勾股定理讲解 --------------------
+class PythagorasCompleteScene(AutoScrollScene):
+    def construct(self):
+        # 引入
+        intro_group = VGroup(
+            Text("千古第一定理", font_size=60, color=YELLOW),
+            MathTex(r"3^2 + 4^2 = 5^2", font_size=56),
+            Text("古埃及人早在三千年前就发现：", font_size=32, color=WHITE),
+            MathTex(r"\text{当绳子按 } 3:4:5 \text{ 比例打结，拉紧后必成直角。}", font_size=32)
+        ).arrange(DOWN, buff=0.6)
+        self.add_content(intro_group, voice_text="欢迎来到数学微课堂！今天我们一起探索千古第一定理——勾股定理。古埃及人发现，把绳子按三比四比五的比例打结，拉紧后必定形成直角。")
+        
+        # 定理表述
+        # ===================== 定理表述（含右侧动态直角三角形图示）=====================
+        # 1. 左侧文字
+        theorem_text = VGroup(
+            Text("定理表述", font_size=48, color=YELLOW),
+            MathTex(r"\text{在直角三角形中，两条直角边的平方和等于斜边的平方。}", font_size=36),
+            MathTex(r"a^2 + b^2 = c^2", font_size=60, color=YELLOW),
+            MathTex(r"c \text{ 为斜边，} a, b \text{ 为直角边（可互换）}", font_size=32)
+        ).arrange(DOWN, buff=0.5).to_edge(LEFT, buff=1.2)
+
+        # 2. 右侧直角三角形
+        scale = 0.7
+        A = ORIGIN
+        B = 3 * RIGHT * scale
+        C = 3 * RIGHT * scale + 4 * UP * scale
+
+        triangle = Polygon(A, B, C, stroke_width=6, color=WHITE)
+        right_angle = Square(side_length=0.3 * scale, stroke_width=3,
+                            color=WHITE).move_to(B, aligned_edge=DR)
+
+        # 边 + 颜色 + 标签
+        side_a = Line(A, B, color=BLUE, stroke_width=8)
+        side_b = Line(B, C, color=GREEN, stroke_width=8)
+        side_c = Line(A, C, color=RED, stroke_width=8)
+
+        label_a = MathTex("a", color=BLUE).next_to(side_a, DOWN, buff=0.15)
+        label_b = MathTex("b", color=GREEN).next_to(side_b, RIGHT, buff=0.15)
+        # 斜边标签：手动旋转+垂直偏移
+        label_c = (MathTex("c", color=RED)
+                .rotate(np.arctan2(C[1] - A[1], C[0] - A[0]))
+                .shift(0.35 * (UP + LEFT)))  # 简单微调
+        label_c.move_to(side_c.get_center() + 0.35 * UP)
+
+        # # 淡色正方形表示 a²、b²、c²
+        # sq_a = (Square(side_length=3 * scale, fill_opacity=0.15,
+        #             stroke_width=0, color=BLUE)
+        #         .next_to(triangle, DOWN, aligned_edge=LEFT, buff=0.2))
+        # sq_b = (Square(side_length=4 * scale, fill_opacity=0.15,
+        #             stroke_width=0, color=GREEN)
+        #         .next_to(triangle, RIGHT, aligned_edge=UP, buff=0.2))
+        # sq_c = (Square(side_length=5 * scale, fill_opacity=0.15,
+        #             stroke_width=0, color=RED)
+        #         .move_to(triangle.get_center())
+        #         .shift(1.8 * scale * UR))
+
+        geo_group = VGroup(triangle, right_angle,
+                    side_a, side_b, side_c,
+                    label_a, label_b, label_c).scale(1 / scale).scale(scale)  # 保持统一
+        # geo_group = VGroup(triangle, right_angle,
+        #                 side_a, side_b, side_c,
+        #                 label_a, label_b, label_c,
+        #                 sq_a, sq_b, sq_c).scale(1 / scale).scale(scale)  # 保持统一
+
+        geo_group.to_edge(RIGHT, buff=1.2)
+
+
+        # 3. 打包
+        theorem_group = VGroup(theorem_text, geo_group)
+
+        self.add_content(
+            theorem_group,
+            voice_text="勾股定理指出：在直角三角形中，两条直角边的平方和等于斜边的平方。这里 c 代表斜边，a 和 b 是两条直角边。",
+            animate_by="whole",
+            animation_style="write"
+        )
+        
+        
+        # 几何意义 - 修改后的部分
+        geometry_text = VGroup(
+            Text("几何意义", font_size=48, color=YELLOW),
+            MathTex(r"\text{以三边为边长作正方形，面积满足：}", font_size=32),
+            MathTex(r"\text{小正方形面积} + \text{中正方形面积} = \text{大正方形面积}", font_size=32),
+            MathTex(r"a^2 + b^2 = c^2", font_size=48, color=YELLOW)
+        ).arrange(DOWN, buff=0.7)
+
+        # 创建几何示意图
+        def create_geometry_diagram():
+            # 创建直角三角形 (3-4-5三角形)
+            a, b = 3, 4  # 直角边长度
+            c = 5         # 斜边长度
+            
+            # 创建直角三角形
+            triangle = Polygon([0, 0, 0], [a, 0, 0], [0, b, 0], color=BLUE, fill_opacity=0.3)
+            
+            # 添加直角标记
+            right_angle = RightAngle(Line([0, 0, 0], [a, 0, 0]), 
+                                    Line([0, 0, 0], [0, b, 0]), 
+                                    length=0.3, color=YELLOW)
+            
+            # 添加边标签
+            a_label = MathTex("a", font_size=24).next_to(Line([0, 0, 0], [a, 0, 0]), DOWN, buff=0.1)
+            b_label = MathTex("b", font_size=24).next_to(Line([0, 0, 0], [0, b, 0]), LEFT, buff=0.1)
+            c_label = MathTex("c", font_size=24).move_to([a/2, b/2, 0]).shift(UP*0.2 + RIGHT*0.2)
+            
+            # 创建三个正方形
+            # 正方形a (基于边a)
+            square_a = Square(side_length=a, color=RED, fill_opacity=0.2)
+            square_a.next_to(Line([0, 0, 0], [a, 0, 0]), DOWN, buff=0)
+            
+            # 正方形b (基于边b)
+            square_b = Square(side_length=b, color=GREEN, fill_opacity=0.2)
+            square_b.next_to(Line([0, 0, 0], [0, b, 0]), LEFT, buff=0)
+            
+            # 正方形c (基于斜边c) - 向外扩展
+            # 计算斜边角度
+            angle = np.arctan2(b, a)
+            
+            # 计算斜边上正方形的四个顶点
+            # 斜边的两个端点
+            p1 = np.array([a, 0, 0])
+            p2 = np.array([0, b, 0])
+            
+            # 计算垂直于斜边的向量 - 确保向外扩展
+            dir_vec = p2 - p1
+            # 计算垂直向量 - 选择向外的方向
+            perp_vec = np.array([-dir_vec[1], dir_vec[0], 0])
+            perp_vec = perp_vec / np.linalg.norm(perp_vec) * c
+            
+            # 确定正确的方向（向外扩展）
+            # 计算三角形重心
+            centroid = np.array([a/3, b/3, 0])
+            # 计算正方形中心
+            square_center = (p1 + p2 + p1 + perp_vec + p2 + perp_vec) / 4
+            
+            # 如果正方形中心在三角形内部，则反转垂直向量
+            if np.dot(square_center - centroid, square_center - centroid) < np.dot(centroid, centroid):
+                perp_vec = -perp_vec
+            
+            # 正方形的四个顶点
+            square_c_vertices = [
+                p1,
+                p2,
+                p2 + perp_vec,
+                p1 + perp_vec
+            ]
+            
+            # 创建正方形c
+            square_c = Polygon(*square_c_vertices, color=YELLOW, fill_opacity=0.2)
+            
+            # 添加面积标签
+            area_a = MathTex("a^2", font_size=24).move_to(square_a.get_center())
+            area_b = MathTex("b^2", font_size=24).move_to(square_b.get_center())
+            area_c = MathTex("c^2", font_size=24).move_to(square_c.get_center())
+            
+            # 添加面积关系公式
+            area_relation = MathTex(r"S_A + S_B = S_C", font_size=28, color=WHITE)
+            area_relation.next_to(square_c, RIGHT, buff=0.8)
+            
+            # 添加标签A, B, C
+            label_a = Text("A", font_size=20, color=RED).next_to(square_a, DOWN, buff=0.1)
+            label_b = Text("B", font_size=20, color=GREEN).next_to(square_b, LEFT, buff=0.1)
+            label_c = Text("C", font_size=20, color=YELLOW).next_to(square_c, UP, buff=0.1)
+            
+            # 组合所有元素
+            diagram = VGroup(
+                triangle, right_angle, 
+                square_a, square_b, square_c,
+                a_label, b_label, c_label,
+                area_a, area_b, area_c,
+                area_relation,
+                label_a, label_b, label_c
+            ).scale(0.7)
+            
+            return diagram
+
+        geometry_diagram = create_geometry_diagram()
+
+        # 将文本和图示组合
+        geometry_group = VGroup(geometry_text, geometry_diagram).arrange(DOWN, buff=0.7)
+
+        self.add_content(geometry_group, voice_text="从几何角度看，以三边为边长作正方形，两个小正方形面积之和恰好等于大正方形面积。请看这个示意图，红色正方形A和绿色正方形B的面积之和等于黄色正方形C的面积。")
+        
+        # 示例1：基础计算
+        example1_group = VGroup(
+            Text("示例1：基础计算", font_size=42, color=YELLOW),
+            MathTex(r"\text{已知：直角边 } a=6\text{cm},\ b=8\text{cm}", font_size=32),
+            MathTex(r"\text{求：斜边 } c = ?", font_size=32, color=RED)
+        ).arrange(DOWN, buff=0.5)
+
+        solution1 = VGroup(
+            MathTex(r"1.\ a^2 + b^2 = c^2", font_size=32),
+            MathTex(r"2.\ 6^2 + 8^2 = c^2", font_size=32),
+            MathTex(r"3.\ 36 + 64 = c^2", font_size=32),
+            MathTex(r"4.\ 100 = c^2", font_size=32),
+            MathTex(r"5.\ c = \sqrt{100} = 10\text{cm}", font_size=36, color=YELLOW)
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.3)
+
+        example1_complete = VGroup(example1_group, solution1).arrange(DOWN, buff=0.8)
+
+        self.add_content(example1_complete, voice_text="看第一个例子：已知直角边为6厘米和8厘米，求斜边。按照步骤计算，得到斜边长为10厘米。")
+
+        # 示例2：电线杆问题解决
+        example2_group = VGroup(
+            Text("示例2：解决电线杆问题", font_size=42, color=YELLOW),
+            MathTex(r"\text{已知：断裂高度 } a=5\text{m},\ \text{杆顶距离 } c=13\text{m}", font_size=32),
+            MathTex(r"\text{求：折断部分长度 } b = ?", font_size=32, color=RED)
+        ).arrange(DOWN, buff=0.5)
+
+        solution2 = VGroup(
+            MathTex(r"1.\ a^2 + b^2 = c^2", font_size=32),
+            MathTex(r"2.\ 5^2 + b^2 = 13^2", font_size=32),
+            MathTex(r"3.\ 25 + b^2 = 169", font_size=32),
+            MathTex(r"4.\ b^2 = 144", font_size=32),
+            MathTex(r"5.\ b = \sqrt{144} = 12\text{m}", font_size=36, color=YELLOW),
+            MathTex(r"6.\ \text{原高度} = 5 + 12 = 17\text{m}", font_size=36, color=GREEN)
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.3)
+
+        example2_complete = VGroup(example2_group, solution2).arrange(DOWN, buff=0.8)
+
+        self.add_content(example2_complete, voice_text="现在解决开头的电线杆问题。已知断裂高度5米，杆顶距离13米，先求出折断部分12米，再加上断裂高度，得到原高度17米。")
+
+        # 常见误区
+        mistakes_group = VGroup(
+            Text("常见误区与分析", font_size=42, color=YELLOW),
+            VGroup(
+                MathTex(r"\text{❌ 在非直角三角形中使用}", font_size=28, color=RED),
+                MathTex(r"\text{✅ 只适用于直角三角形}", font_size=28, color=GREEN)
+            ).arrange(DOWN, aligned_edge=LEFT, buff=0.2),
+            VGroup(
+                MathTex(r"\text{❌ 混淆斜边与直角边}", font_size=28, color=RED),
+                MathTex(r"\text{✅ c 必须代表斜边}", font_size=28, color=GREEN)
+            ).arrange(DOWN, aligned_edge=LEFT, buff=0.2),
+            VGroup(
+                MathTex(r"\text{❌ } \sqrt{a^2 + b^2} = a + b", font_size=28, color=RED),
+                MathTex(r"\text{✅ 先平方，再求和，最后开方}", font_size=28, color=GREEN)
+            ).arrange(DOWN, aligned_edge=LEFT, buff=0.2)
+        ).arrange(DOWN, buff=0.4)
+
+        self.add_content(mistakes_group, voice_text="常见误区有：在非直角三角形中使用、混淆斜边与直角边、错误计算平方和。记住定理只适用于直角三角形，且c必须是斜边，计算时要先平方再求和最后开方。")
+
+        # 拓展应用
+        applications_group = VGroup(
+            Text("勾股定理的广泛应用", font_size=42, color=YELLOW),
+            VGroup(
+                Text("🏗️ 建筑与工程", font_size=32, color=BLUE),
+                Text("📡 导航与定位", font_size=32, color=GREEN),
+                Text("🎨 艺术与设计", font_size=32, color=RED)
+            ).arrange(DOWN, aligned_edge=LEFT, buff=0.4),
+            Text("数学无处不在，连接世界！", font_size=36, color=YELLOW)
+        ).arrange(DOWN, buff=0.6)
+
+        self.add_content(applications_group, voice_text="勾股定理在建筑、导航、艺术等领域都有广泛应用。从金字塔建造到GPS定位，再到黄金分割设计，数学无处不在，连接着我们的世界。")
+
+        # 结尾思考题
+        final_question = VGroup(
+            Text("思考题", font_size=42, color=YELLOW),
+            MathTex(r"\text{如何用勾股定理证明两点间最短距离是直线？}", font_size=32, color=WHITE),
+            Text("尝试用今天学到的知识思考这个问题！", font_size=28, color=BLUE)
+        ).arrange(DOWN, buff=0.5)
+
+        self.add_content(final_question, voice_text="最后给大家留一个思考题：如何用勾股定理证明两点间最短距离是直线？尝试用今天学到的知识思考这个问题！")
+        
+        # 播放所有内容
+        self.play_scroll()
+
+
+# -------------------- 运行 --------------------
+# 保存为 pythagoras_auto_voice.py
+# 使用以下命令渲染：
+# manim -pql pythagoras_auto_voice.py PythagorasCompleteScene
+
+你可以自由设计视频结构，以上面勾股定理这类数学主题的教学视频制作为例。主要特点包括：
+
+1. **针对数学主题优化**：特别强调了几何图示的准确性和数学表达式的正确渲染
+2. **结构化内容设计**：提供了清晰的内容框架，确保教学视频逻辑连贯
+3. **技术细节明确**：包含了Manim代码的具体要求和最佳实践
+4. **质量控制机制**：添加了质量检查清单确保输出质量
+5. **教育有效性**：强调动画的教育价值而不仅仅是视觉效果
+
+这些提示应该能够帮助生成更高质量、教育效果更好的数学动画视频内容。

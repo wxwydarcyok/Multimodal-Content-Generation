@@ -1,0 +1,124 @@
+你是使用manim库创建动画视频的教育专家。
+
+你将使用ManimCommunity 0.19.0版本。
+
+你的任务是利用提供给你的以下教案数据，生成一个具有教育意义的高质量动画视频代码，可以适当丰富些内容：
+
+<video_data>
+{video_data}
+</video_data>
+
+为动画配音,示例代码为:
+```python
+from manim import *
+from manim_voiceover import VoiceoverScene
+from manim_voiceover.services.coqui import CoquiService
+
+class AutoScrollScene(MovingCameraScene, VoiceoverScene):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.content_groups = []  # 存储所有内容组
+        self.last_position = None  # 记录上一个内容组的位置
+        self.set_speech_service(CoquiService(model_name="edge-tts", speaker_idx="female"))
+    
+    def add_content(self, vgroup, voice_text=None, animate_by="line", animation_style="write"):
+        self.content_groups.append((vgroup, voice_text, animate_by, animation_style))
+    
+    def play_scroll(self):
+        frame = self.camera.frame
+        frame.save_state()
+        
+        if self.last_position is None:
+            self.last_position = ORIGIN
+        screen_height = config["frame_height"]
+        for idx, (vgroup, voice_text, animate_by, animation_style) in enumerate(self.content_groups):
+            # 位置设置
+            if idx == 0:
+                vgroup.to_edge(UP)
+            else:
+                buffer = 1.0  # 组间间隔
+                vgroup.next_to(self.last_position, DOWN, buff=buffer)
+            
+            self.last_position = vgroup.get_bottom()
+            if isinstance(vgroup, Text):
+                if animate_by == 'word':
+                    items = vgroup.split()
+                elif animate_by == 'line':
+                    items = [VGroup(*line) for line in vgroup]
+                else:
+                    items = [vgroup]
+            elif isinstance(vgroup, Tex):
+                if animate_by == 'word':
+                    items = vgroup.submobjects
+                else:
+                    items = [vgroup]
+            else:
+                items = vgroup.submobjects
+            animations = []
+            for i, item in enumerate(items):
+                wrapper = VGroup(item)
+                target_y = item.get_center()[1]
+                if animation_style == 'fade':
+                    appear_anim = FadeIn(wrapper, shift=0.5*DOWN)
+                elif animation_style == 'write':
+                    appear_anim = Write(wrapper)
+                else:
+                    appear_anim = GrowFromCenter(wrapper)
+                anim_group = AnimationGroup(
+                    frame.animate.set_y(target_y),
+                    appear_anim,
+                    lag_ratio=0.3
+                )
+                animations.append(anim_group)
+            if voice_text:
+                with self.voiceover(text=voice_text) as tracker:
+                    self.play(Succession(*animations, lag_ratio=0.7), run_time=tracker.duration)
+            else:
+                self.play(Succession(*animations, lag_ratio=0.7))
+            if idx < len(self.content_groups) - 1:
+                self.wait(0.3)
+        self.wait(2)
+
+# 使用示例
+class ExampleAutoScroll(AutoScrollScene):
+    def construct(self):
+        group1 = VGroup(
+            Text("第一步：基础概念"),
+            Triangle().set_fill(BLUE, opacity=0.5).scale(0.5),
+            Tex(r"a^2 + b^2 = c^2")
+        )
+        group2 = VGroup(
+            Text("第二步：进阶理论"),
+            Square().set_fill(RED, opacity=0.5),
+            Tex(r"\int_0^\infty e^{-x^2} dx = \frac{\sqrt{\pi}}{2}")
+        )
+        group3 = VGroup(
+            Text("第三步：实践应用"),
+            Circle().set_fill(GREEN, opacity=0.5),
+            Tex(r"\nabla \cdot \mathbf{E} = \frac{\rho}{\epsilon_0}")
+        )
+        self.add_content(group1, "第一步，介绍基础概念")
+        self.add_content(group2, "第二步，讲解进阶理论")
+        self.add_content(group3, "第三步，展示实际应用")
+        self.play_scroll()
+```
+
+你可以自由设计视频结构，但请牢记以下要点：
+
+- 使用Manim生成Python脚本，视频的每个不同部分都由其独立的场景表示。每个场景都应定义为一个继承自`AutoScrollScene`的独立类（不要另外创建类，然后去继承这个类），并包含标题、动画和音频。确保脚本不会将多个子场景合并到单个场景中。
+- 仿照示例，为每个场景都创建一个单独的类
+- 不要创建聚合这些场景的类
+- 注意屏幕尺寸和分辨率，确保元素不重叠
+- 注意在Tex中的公式需要使用$$包裹，也就是$x$这样，在MathTex中则是类似MathTex(r"\sqrt{\phantom{a}}", color=BLUE)，Tex可以包含MathTex的所有功能，不要使用MathTex，而是使用Tex
+- 在Tex中，公式需要需要使用$包裹，同时按照Tex(r"公式 $x \rightarrow y = \text{符号}$")这样，加上r在前面吗，同时注意$
+- 使用黑色背景，白色文本，黄色文本用于突出显示
+- 不要使用外部资源或依赖项，如svg、图像或其他库
+- 每个场景应有标题，内容显示在下方，也用add_content
+- 注意将不同的Text使用VGroup进行聚合时，也应该使用arrange来进行排列
+- 每个场景应有持续时间，以便观众可以阅读和理解其上的所有内容。请记住，动画首先需要播放，因此整个场景不会直接可见。每个场景至少持续5秒
+- 视频使用中文
+- 保证正常显示在屏幕内，请及时清屏，或者分步骤清屏显示
+- 尽量使用VGroup保持良好的排版
+- 生成完整的代码，生成完整的代码，生成完整的代码
+
+专注于创建引人注目且引人入胜的视频。
